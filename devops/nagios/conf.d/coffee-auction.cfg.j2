@@ -1,0 +1,56 @@
+define host {
+    use                     generic-host
+    host_name               coffee-auction
+    alias                   Coffee Auction Application Server
+    address                 127.0.0.1
+    max_check_attempts      5
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Coffee Auction API Health
+    check_command           check_coffee_auction_health
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Coffee Auction Auctions API
+    check_command           check_local_http!{{ app_port }}!/api/auctions
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Coffee Auction Socket.IO
+    check_command           check_local_http!{{ app_port }}!/socket.io/?EIO=4&transport=polling
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Coffee Auction Frontend Nginx
+    check_command           check_local_http!80!/
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Node.js Backend Process
+    check_command           check_local_procs!1:5!1:10!node
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     System CPU Load
+    check_command           check_local_load!5.0,4.0,3.0!10.0,6.0,4.0
+}
+
+define service {
+    use                     generic-service
+    host_name               coffee-auction
+    service_description     Root Disk Usage
+    check_command           check_local_disk!20%!10%!/
+}

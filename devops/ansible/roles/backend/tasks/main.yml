@@ -1,0 +1,92 @@
+---
+- name: Package backend source without local dependencies or secrets
+  ansible.builtin.command:
+    argv:
+      - tar
+      - --exclude=.env
+      - --exclude=.env.*
+      - --exclude=node_modules
+      - --exclude=uploads
+      - --exclude=.git
+      - -czf
+      - /tmp/coffee-auction-backend.tar.gz
+      - -C
+      - "{{ playbook_dir }}/../../backend"
+      - .
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Deploy backend source to target host
+  ansible.builtin.unarchive:
+    src: /tmp/coffee-auction-backend.tar.gz
+    dest: "{{ app_root }}/backend/"
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+  notify: Restart coffee-auction
+
+- name: Remove temporary local backend archive
+  ansible.builtin.file:
+    path: /tmp/coffee-auction-backend.tar.gz
+    state: absent
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Ensure application user home directory exists
+  ansible.builtin.file:
+    path: /home/coffeeauction
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: '0755'
+  become: true
+
+- name: Configure npm cache directory
+  ansible.builtin.file:
+    path: "{{ app_root }}/.npm"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_user }}"
+    mode: '0755'
+  become: true
+
+- name: Install backend production dependencies
+  ansible.builtin.command:
+    cmd: npm ci --omit=dev --cache "{{ app_root }}/.npm"
+    chdir: "{{ app_root }}/backend"
+  become: true
+  become_user: "{{ app_user }}"
+  environment:
+    HOME: /home/coffeeauction
+    TMPDIR: /tmp
+  changed_when: true
+  notify: Restart coffee-auction
+
+- name: Install protected backend environment file
+  ansible.builtin.template:
+    src: backend.env.j2
+    dest: /etc/coffee-auction.env
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart coffee-auction
+  no_log: true
+
+- name: Install backend systemd service
+  ansible.builtin.template:
+    src: coffee-auction.service.j2
+    dest: /etc/systemd/system/coffee-auction.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart coffee-auction
+
+- name: Ensure coffee-auction service is enabled and started
+  ansible.builtin.systemd_service:
+    name: coffee-auction
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,15 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is ignored by Git.
+
+project_name     = "coffee-auction"
+environment      = "production"
+region           = "us-east-1"
+instance_type    = "t3.small"
+root_volume_size = 20
+
+# Restrict SSH to your own public IPv4 address (check with: curl -s https://checkip.amazonaws.com)
+ssh_ingress_cidr = "203.0.113.10/32"
+
+# Path to your SSH key pair
+public_key_path  = "~/.ssh/coffee-auction.pub"
+private_key_path = "~/.ssh/coffee-auction"

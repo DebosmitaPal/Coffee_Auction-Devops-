@@ -1,0 +1,68 @@
+---
+- name: Ensure the apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install NodeSource signing key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /etc/apt/keyrings/nodesource.asc
+    mode: "0644"
+
+- name: Configure Node.js 22 package repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_22.x nodistro main"
+    filename: nodesource
+    state: present
+
+- name: Install base system and runtime packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - jq
+      - nodejs
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the application service account
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    groups: www-data
+    append: true
+
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ app_root }}"
+      owner: "{{ app_user }}"
+      group: "{{ app_user }}"
+      mode: "0755"
+    - path: "{{ app_root }}/backend"
+      owner: "{{ app_user }}"
+      group: "{{ app_user }}"
+      mode: "0755"
+    - path: "{{ app_root }}/backend/uploads"
+      owner: "{{ app_user }}"
+      group: www-data
+      mode: "0750"
+    - path: "{{ app_root }}/frontend"
+      owner: "{{ app_user }}"
+      group: "{{ app_user }}"
+      mode: "0755"
+    - path: "{{ frontend_root }}"
+      owner: www-data
+      group: www-data
+      mode: "0755"

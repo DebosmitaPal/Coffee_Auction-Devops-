@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart coffee-auction
+  ansible.builtin.systemd_service:
+    name: coffee-auction
+    state: restarted

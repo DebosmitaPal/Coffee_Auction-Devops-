@@ -1,0 +1,9 @@
+define command {
+    command_name    check_coffee_auction_health
+    command_line    /usr/local/lib/nagios/plugins/check_coffee_auction.sh -H 127.0.0.1 -p {{ app_port }}
+}
+
+define command {
+    command_name    check_local_http
+    command_line    /usr/lib/nagios/plugins/check_http -H 127.0.0.1 -p $ARG1$ -u $ARG2$
+}

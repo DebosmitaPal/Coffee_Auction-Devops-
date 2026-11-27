@@ -1,0 +1,130 @@
+---
+- name: Install Nagios 4 and Apache CGI packages
+  ansible.builtin.apt:
+    name:
+      - apache2
+      - apache2-utils
+      - nagios4-core
+      - nagios4-cgi
+      - nagios-plugins-basic
+    state: present
+
+- name: Configure Apache to listen only on loopback
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/ports.conf
+    regexp: "^Listen 80$"
+    line: "Listen 127.0.0.1:8080"
+  notify: Restart Apache
+
+- name: Restrict the default Apache virtual host to loopback
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/sites-available/000-default.conf
+    regexp: "^<VirtualHost \\*:80>$"
+    line: "<VirtualHost 127.0.0.1:8080>"
+  notify: Restart Apache
+
+- name: Enable Nagios CGI Apache configuration
+  ansible.builtin.command:
+    argv:
+      - a2enconf
+      - nagios4-cgi
+  register: enable_nagios_cgi
+  changed_when: "'Enabling conf' in enable_nagios_cgi.stdout"
+  notify: Restart Apache
+
+- name: Enable Apache CGI module
+  ansible.builtin.command:
+    argv:
+      - a2enmod
+      - cgi
+  register: enable_apache_cgi
+  changed_when: "'Enabling module' in enable_apache_cgi.stdout"
+  notify: Restart Apache
+
+- name: Create Nagios web login
+  ansible.builtin.command:
+    argv:
+      - htpasswd
+      - -B
+      - -i
+      - -c
+      - /etc/nagios4/htpasswd.users
+      - "{{ nagios_web_user }}"
+    stdin: "{{ nagios_web_password }}"
+    creates: /etc/nagios4/htpasswd.users
+  no_log: true
+  notify: Restart Apache
+
+- name: Set Nagios web login file permissions
+  ansible.builtin.file:
+    path: /etc/nagios4/htpasswd.users
+    owner: root
+    group: www-data
+    mode: "0640"
+
+- name: Ensure custom Nagios plugin directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/nagios/plugins
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install Coffee Auction custom Nagios health plugin
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../nagios/plugins/check_coffee_auction.sh"
+    dest: /usr/local/lib/nagios/plugins/check_coffee_auction.sh
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart Nagios
+
+- name: Ensure Nagios conf.d directory exists
+  ansible.builtin.file:
+    path: /etc/nagios4/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Enable the Nagios conf.d directory
+  ansible.builtin.lineinfile:
+    path: /etc/nagios4/nagios.cfg
+    regexp: "^#?cfg_dir=/etc/nagios4/conf\\.d$"
+    line: "cfg_dir=/etc/nagios4/conf.d"
+  notify: Restart Nagios
+
+- name: Install Nagios custom check commands
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../nagios/conf.d/commands.cfg.j2"
+    dest: /etc/nagios4/conf.d/coffee-auction-commands.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nagios
+
+- name: Install Coffee Auction Nagios host and service checks
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../nagios/conf.d/coffee-auction.cfg.j2"
+    dest: /etc/nagios4/conf.d/coffee-auction.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nagios
+
+- name: Validate Nagios configuration
+  ansible.builtin.command:
+    argv:
+      - nagios4
+      - -v
+      - /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Ensure Nagios and Apache services are enabled and started
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - nagios4
+    - apache2

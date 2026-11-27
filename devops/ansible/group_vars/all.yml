@@ -1,0 +1,7 @@
+app_user: coffeeauction
+app_root: /opt/coffee-auction
+app_port: 5000
+frontend_root: /var/www/coffee-auction
+
+nagios_allowed_cidr: 127.0.0.1/32
+nagios_web_user: nagiosadmin
